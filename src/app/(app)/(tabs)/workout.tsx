@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useRouter } from 'expo-router'
 import React from 'react'
-import { SafeAreaView, StatusBar, Text, TouchableOpacity, View } from 'react-native'
+import { SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
 export default function workout() {
   const router =useRouter();
@@ -69,6 +69,40 @@ export default function workout() {
         </TouchableOpacity>
 
         </View>
+        <TouchableOpacity
+          onPress={() => router.push("/live-coach")}
+          style={styles.liveCoachButton}
+          activeOpacity={0.8}
+        >
+          <View style={styles.liveCoachButtonContent}>
+            <Ionicons name="body" size={20} color="#2563EB" style={{ marginRight: 8 }} />
+            <Text style={styles.liveCoachButtonText}>
+              Try Live Squat Coach
+            </Text>
+          </View>
+        </TouchableOpacity>
     </SafeAreaView>
   )
 }
+
+const styles = StyleSheet.create({
+  liveCoachButton: {
+    marginHorizontal: 24,
+    marginBottom: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    backgroundColor: "#EFF6FF",
+    paddingVertical: 16,
+    alignItems: "center",
+  },
+  liveCoachButtonContent: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  liveCoachButtonText: {
+    color: "#1D4ED8",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+});

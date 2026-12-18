@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { Alert, KeyboardAvoidingView, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useSignUp } from '@clerk/clerk-expo'
+import { isClerkAPIResponseError, useAuth, useSignUp } from '@clerk/clerk-expo'
 import { Link, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 
 export default function SignUpScreen() {
   const { isLoaded, signUp, setActive } = useSignUp()
+  const { signOut } = useAuth()
   const [ isLoading, setIsLoading] = React.useState(false);
   const router = useRouter()
 
@@ -24,8 +25,6 @@ export default function SignUpScreen() {
         }
         setIsLoading(true);
 
-    console.log(emailAddress, password)
-
     // Start sign-up process using email and password provided
     try {
       await signUp.create({
@@ -40,9 +39,36 @@ export default function SignUpScreen() {
       // and capture OTP code
       setPendingVerification(true)
     } catch (err) {
+      if (
+        isClerkAPIResponseError(err) &&
+        err.errors.some((error) => error.code === 'session_exists')
+      ) {
+        Alert.alert(
+          'Session already exists',
+          'A Clerk session is already active. Sign out before creating another account.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Sign out',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await signOut()
+                } catch (signOutError) {
+                  console.error('Error signing out:', signOutError)
+                  Alert.alert('Sign Out Failed', 'Please close and reopen the app, then try again.')
+                }
+              },
+            },
+          ]
+        )
+        return
+      }
+
       // See https://clerk.com/docs/guides/development/custom-flows/error-handling
       // for more info on error handling
-      console.error(JSON.stringify(err, null, 2))
+      console.error('Error creating account:', err)
+      Alert.alert('Sign Up Failed', 'Please check your details and try again.')
     } finally {setIsLoading(false)}
   };
 

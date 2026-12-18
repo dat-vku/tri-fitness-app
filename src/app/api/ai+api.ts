@@ -1,48 +1,55 @@
-import OpenAI from "openai";
-const openai = new OpenAI ({
- apiKey: process.env.OPENAI_API_KEY,
-});
+import { requireClerkUser } from "@/lib/server/clerk";
+import { AiCoachService, OpenAIConfigError } from "@/lib/server/aiCoachService";
+import { openAIErrorResponse } from "@/lib/server/aiCoachHttp";
 
 export async function POST(request: Request) {
-    const { exerciseName } = await request.json();
-    if (!exerciseName) {
+  const auth = await requireClerkUser(request);
+  if ("response" in auth) return auth.response;
+
+  let json: { exerciseName?: unknown };
+  try {
+    json = await request.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  if (
+    typeof json.exerciseName !== "string" ||
+    json.exerciseName.trim().length < 1 ||
+    json.exerciseName.length > 80
+  ) {
     return Response.json(
-    { error: "Exercise name is required" },
-    { status: 404 }
+      { error: "Exercise name is required" },
+      { status: 400 }
     );
-    }
+  }
 
-    const prompt = `
-    You are a fitness coach.
-    You are given an exercise, provide clear instructions on how to perform the exercise. Include if any equipment is required.
-    Explain the exercise in detail and for a beginner.
-    The exercise name is: ${exerciseName}
-    Keep it short and concise. Use markdown formatting.
-    Use the following format:
-    ## Equipment Required
-    ## Instructions
-    ### Tips
-    ### Variations
-    ### Safety
-    I
-    keep spacing between the headings and the content.
-    Always use headings and subheadings.
-    `;
-
-    console.log(prompt)
-    try {
-    const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    messages: [{ role: "user", content: prompt }],
+  try {
+    const advice = await new AiCoachService().generateTrainingAdvice({
+      exerciseName: json.exerciseName.trim(),
+      level: "beginner",
+      requestedTopic: "beginner",
     });
-
-    console.log(response);
-    return Response.json({ message: response.choices[0].message.content });
-    } catch (error) {
-    console.error("Error fetching AI guidance:", error);
-    return Response.json(
-    { error: "Error fetching AI guidance" },
-    { status: 500}
-    );
+    return Response.json({
+      message: [
+        `## ${advice.title}`,
+        "## Equipment Required",
+        "Xem hướng dẫn theo thiết bị thực tế của bài tập.",
+        "## Instructions",
+        ...advice.instructions.map((item) => `- ${item}`),
+        "## Tips",
+        ...advice.tips.map((item) => `- ${item}`),
+        "## Safety",
+        ...advice.safety.map((item) => `- ${item}`),
+      ].join("\n\n"),
+    });
+  } catch (error) {
+    if (error instanceof OpenAIConfigError) {
+      return Response.json(
+        { error: "AI Coach is not configured", code: "AI_COACH_NOT_CONFIGURED" },
+        { status: 503 }
+      );
     }
+    return openAIErrorResponse(error);
+  }
 }

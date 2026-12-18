@@ -1,9 +1,9 @@
-import { Stack } from "expo-router";
+import { Redirect, Stack, useSegments } from "expo-router";
 import { useAuth } from "@clerk/clerk-expo";
 import { ActivityIndicator, View } from "react-native";
 function Layout() {
-    const {isLoaded,isSignedIn,userId,getToken} = useAuth();
-    console.log("isSignedIn >>>" , isSignedIn);
+    const { isLoaded, isSignedIn } = useAuth();
+    const segments = useSegments();
 
     if(!isLoaded){
         return (
@@ -12,9 +12,21 @@ function Layout() {
             </View>
         );
     }
+
+    const isAuthRoute = segments.some(
+        (segment) => segment === "sign-in" || segment === "sign-up"
+    );
+
+    if (!isSignedIn && !isAuthRoute) {
+        return <Redirect href="/sign-in" />;
+    }
+
+    if (isSignedIn && isAuthRoute) {
+        return <Redirect href="/" />;
+    }
+
     return(
         <Stack>
-            <Stack.Protected guard={isSignedIn}>
                 <Stack.Screen name="(tabs)" options={{headerShown: false}} />
                 <Stack.Screen name="exercise-detail" options={{headerShown:false,
                 presentation: 'modal',
@@ -22,12 +34,11 @@ function Layout() {
                 animationTypeForReplace:'push',
 
                 }} />
-            </Stack.Protected>
-
-            <Stack.Protected guard={!isSignedIn}>
-                <Stack.Screen name="(sign-in)" options={{headerShown: false}} />
-                <Stack.Screen name="(sign-up)" options={{headerShown: false}} />
-            </Stack.Protected>
+                <Stack.Screen name="live-coach" options={{headerShown:false,
+                presentation: 'fullScreenModal',
+                }} />
+                <Stack.Screen name="sign-in" options={{headerShown: false}} />
+                <Stack.Screen name="sign-up" options={{headerShown: false}} />
         </Stack>
     );
 }

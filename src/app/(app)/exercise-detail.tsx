@@ -7,6 +7,8 @@ import { Exercise } from 'sanity/sanity.types';
 import { client, urlFor } from '@/lib/sanity/client';
 import { defineQuery } from 'groq';
 import Markdown from 'react-native-markdown-display';
+import { useAuth } from '@clerk/clerk-expo';
+import { requestExerciseAdvice } from '@/lib/aiCoachApi';
 
     const singleExerciseQuery = defineQuery(
     `*[_type == "exercise" && _id == $id] [0]`
@@ -39,6 +41,7 @@ import Markdown from 'react-native-markdown-display';
 
     export default function ExerciseDetail() {
         const router = useRouter();
+        const { getToken } = useAuth();
         const [exercise, setExercise] = useState<Exercise>(null);
         const [loading, setLoading] = useState(true);
         const [aiGuidance, setAiGuidance] = useState<string>("");
@@ -68,20 +71,29 @@ import Markdown from 'react-native-markdown-display';
         if (!exercise) return;
         setAiLoading(true);
         try {
-        const response = await fetch("/api/ai", {
-        method: "POST",
-        headers: {
-        "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-        exerciseName: exercise.name,
-        }),
-        });
-        if (!response.ok) {
-        throw new Error("Failed to fetch AI guidance");
+        const token = await getToken();
+        if (!token) {
+          throw new Error("Unauthorized");
         }
-        const data = await response.json();
-        setAiGuidance(data.message);
+        const advice = await requestExerciseAdvice(
+          {
+            exerciseName: exercise.name,
+            level: "beginner",
+            requestedTopic: "beginner",
+          },
+          token
+        );
+        setAiGuidance([
+          `## ${advice.title}`,
+          "## Equipment Required",
+          "Check the equipment shown by the exercise, if available.",
+          "## Instructions",
+          ...advice.instructions.map((item) => `- ${item}`),
+          "## Tips",
+          ...advice.tips.map((item) => `- ${item}`),
+          "## Safety",
+          ...advice.safety.map((item) => `- ${item}`),
+        ].join("\n\n"));
         } catch (error) {
         console.error("Error fetching AI guidance:", error);
         setAiGuidance (
